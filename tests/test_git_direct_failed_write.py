@@ -14,7 +14,7 @@ import pytest
 import app.plugin.repo.git_direct as gd
 from app.lib import git
 from app.lib import repo as repo_lib
-from app.model.err import RepoError
+from app.model.err import RepoError, RepoPushRejected
 from app.model.plg import CommitMsg
 
 from tests.lib_git_direct import DETAILS, USER, repo  # noqa: F401  (fixture)
@@ -194,6 +194,41 @@ async def test_rejected_write_cleans_up_only_once(repo, monkeypatch):  # noqa: F
                 "host", "a", "cpu: 4\n", "cpu: 16\n", CommitMsg()
             )
     assert calls == [1]
+
+
+@pytest.mark.parametrize(
+    "stderr,rejected",
+    [
+        ("! [rejected] main -> main (fetch first)", True),
+        ("! [rejected] main -> main (non-fast-forward)", True),
+        # two pushes at the same moment: the remote loses the race on the ref
+        (
+            "remote: error: cannot lock ref 'refs/heads/master': is at 1a3403e9"
+            " but expected 3f1eae6d\n ! [remote rejected] master -> master"
+            " (incorrect old value provided)",
+            True,
+        ),
+        ("! [remote rejected] main -> main (failed to lock)", True),
+        ("! [remote rejected] main -> main (failed to update ref)", True),
+        ("! [remote rejected] main -> main (pre-receive hook declined)", False),
+        ("! [remote rejected] main -> main (protected branch hook declined)", False),
+    ],
+)
+async def test_push_lost_to_another_instance_is_a_rejected_push(
+    repo, monkeypatch, stderr, rejected  # noqa: F811
+):
+    """Only a push that lost against another push is repeatable."""
+
+    async def push(self, *args, **kwargs):
+        raise git.GitError(stderr, returncode=1)
+
+    monkeypatch.setattr(git.Repo, "push", push)
+    with pytest.raises(RepoError) as raised:
+        async with repo.writer(USER) as untyped:
+            await untyped.session(DETAILS).write(
+                "host", "a", "cpu: 4\n", "cpu: 16\n", CommitMsg()
+            )
+    assert isinstance(raised.value, RepoPushRejected) is rejected
 
 
 async def test_conflict_before_any_change_needs_no_cleanup(repo, monkeypatch):  # noqa: F811

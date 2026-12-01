@@ -97,8 +97,16 @@ REMOTE_BACKOFF_SECONDS = 10
 _WRITER_ACTIVE = -1
 
 
-# git's output for a push the remote refused because its branch has moved on.
-_PUSH_REJECTED_RE = re.compile(r"\[rejected\]|non-fast-forward|fetch first")
+# git's output for a push the remote refused because its branch has moved on:
+# either git noticed it itself ("[rejected] ... (fetch first)"), or two pushes
+# arrived at the same moment and the remote lost the race while updating the
+# ref ("[remote rejected] ... (incorrect old value provided)", "cannot lock
+# ref ... is at X but expected Y", "(failed to lock)"). Other remote rejections
+# (hooks, protected branches) do not match: repeating them is pointless.
+_PUSH_REJECTED_RE = re.compile(
+    r"\[rejected\]|non-fast-forward|fetch first"
+    r"|cannot lock ref|incorrect old value provided|failed to (?:lock|update ref)"
+)
 
 
 def _patch(old: str | None, new: str, path_old: str, path_new: str) -> str:
