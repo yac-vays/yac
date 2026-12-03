@@ -295,7 +295,7 @@ def to_detailed_entity(
         link=entity.link if entity.is_link else None,
         options=_options(entity, type_spec),
         data=entity.data or {},
-        yaml=entity.yaml,
+        yaml=yaml.normalize(entity.yaml) if entity.yaml else entity.yaml,
         perms=p,
         hash=entity_hash,
     )

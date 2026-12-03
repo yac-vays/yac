@@ -152,7 +152,15 @@ class DetailedEntity(ListedEntity):
             )
         ),
     ] = {}
-    yaml: Annotated[str | None, Field(description="The raw YAML data")] = None
+    yaml: Annotated[
+        str | None,
+        Field(
+            description=(
+                "The YAML data in the layout YAC writes (same data and comments"
+                " as stored); valid as `yaml_old`, like the raw text"
+            )
+        ),
+    ] = None
     hash: Annotated[str, Field(description=consts.DESC_HASH)]
 
 

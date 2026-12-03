@@ -97,6 +97,7 @@ class WritableRepoSession(FakeRepoSession):
 
     async def write(self, type, name, content_old, content_new, msg):
         self.files[name] = content_new
+        self.last_content_old = content_old
         # Recorded so tests can assert on the commit message (audit markers).
         self.last_msg = msg
         return Diff(name=name, hash=self.repo_hash, patch="")
@@ -1244,3 +1245,54 @@ async def test_specs_without_types_do_not_crash(monkeypatch, client, login):
     login("alice")
     resp = await client.get("/entity/host")
     assert resp.status_code < 500, resp.text
+
+
+#
+# 10) Reads hand out the normalized YAML; both forms are a valid `yaml_old`
+#
+
+
+async def test_read_returns_normalized_yaml(client, login, repo_session):
+    login("alice")
+    resp = await client.get("/entity/host/web01")
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["yaml"] == yaml_lib.normalize(WEB01_YAML) != WEB01_YAML
+
+
+@pytest.mark.parametrize("normalized", [True, False])
+async def test_put_accepts_both_forms_of_yaml_old(client, login, repo_session, normalized):
+    login("alice")
+    old = yaml_lib.normalize(WEB01_YAML) if normalized else WEB01_YAML
+    new = yaml_lib.normalize(WEB01_YAML).replace("owner: alice", "owner: zelda")
+    resp = await client.put(
+        "/entity/host/web01", json={"name": "web01", "yaml_old": old, "yaml_new": new}
+    )
+    assert resp.status_code == 200, resp.text
+    assert repo_session.files["web01"] == new
+    # the repo pins the write to the stored text, whichever form the client sent
+    assert repo_session.last_content_old == WEB01_YAML
+
+
+async def test_put_with_stale_yaml_old_conflicts(client, login, repo_session):
+    login("alice")
+    stale = yaml_lib.normalize(WEB01_YAML.replace("owner: alice", "owner: bob"))
+    resp = await client.put(
+        "/entity/host/web01",
+        json={"name": "web01", "yaml_old": stale, "yaml_new": stale},
+    )
+    assert resp.status_code == 409, resp.text
+    assert repo_session.files["web01"] == WEB01_YAML
+
+
+async def test_patch_writes_against_the_stored_text(client, login, repo_session):
+    login("bob")
+    resp = await client.patch(
+        "/entity/host/web01",
+        json={
+            "name": "web01",
+            "data": {"owner": "robert"},
+            "yaml_old": yaml_lib.normalize(WEB01_YAML),
+        },
+    )
+    assert resp.status_code == 200, resp.text
+    assert repo_session.last_content_old == WEB01_YAML

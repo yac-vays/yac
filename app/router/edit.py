@@ -109,9 +109,8 @@ async def replace_entity(
         entity=entity,
         force=force,
     )
-    return await _edit(
-        op, response, msg, lambda old: (entity.yaml_old, entity.yaml_new)
-    )
+    # The stored text, not `yaml_old`: that may be its normalized form.
+    return await _edit(op, response, msg, lambda old: (old.yaml or "", entity.yaml_new))
 
 
 @router.patch(
@@ -153,7 +152,6 @@ async def patch_entity(
             raise RepoError(
                 f"Failed to parse YAML of {op.type_name} {old.name}"
             ) from error
-        yaml_old = (old.yaml or "") if entity.yaml_old is None else entity.yaml_old
-        return yaml_old, yaml_new
+        return old.yaml or "", yaml_new
 
     return await _edit(op, response, msg, yamls)

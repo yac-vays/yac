@@ -61,6 +61,7 @@ from app.lib import git
 from app.lib import j2
 from app.lib import specs as _specs
 from app.lib import staleness
+from app.lib import yaml
 from app.model.err import RepoClientError
 from app.model.err import RepoConflict
 from app.model.err import RepoPushRejected
@@ -645,6 +646,31 @@ class GitRepo(IRepo):
         self._loaded = True
         self._remote_success()
 
+    async def _commit_normalized(
+        self, user: User | None, file_abs: str, path_rel: str, content_old: str
+    ) -> str:
+        """
+        Commit (not push) `content_old` in YAC's layout if that differs, so the
+        user's commit that follows holds the actual change only. Returns the
+        content the user's change applies to.
+        """
+        normalized = yaml.normalize(content_old)
+        if normalized == content_old:
+            return content_old
+        await self._write_file(file_abs, normalized)
+        gr = _make_git_repo(self.path, user)
+        try:
+            await gr.add([file_abs])
+            await gr.commit(
+                f"[YAC] Normalized formatting of {path_rel} ...\n\n"
+                "Layout only, no data change."
+            )
+        except git.GitError as error:
+            logger.error(f"Commit from {self.path} failed: {error}")
+            await self._cleanup(user)
+            raise RepoError(f"Unable to commit changes from {self.path}") from error
+        return normalized
+
     async def _commit_and_push(
         self, user: User | None, files: list[str], subject: str, msg: CommitMsg
     ) -> None:
@@ -940,15 +966,17 @@ class GitRepo(IRepo):
         elif len(content_old) > 0:
             raise RepoConflict("The file has been deleted in the meantime")
 
+        base = content_old
+        if exists and yaml.normalize(content_old) != content_new:
+            base = await self._commit_normalized(user, file_abs, path_rel, content_old)
+
         await self._make_parents(file_abs)
         await self._write_file(file_abs, content_new)
 
         await self._commit_and_push(
             user, [file_abs], f"{'Edited' if exists else 'Created'} {path_rel}", msg
         )
-        patch = _patch(
-            content_old if exists else None, content_new, path_rel, path_rel
-        )
+        patch = _patch(base if exists else None, content_new, path_rel, path_rel)
 
         return Diff(name=name, hash=await self._get_hash(), patch=patch)
 
@@ -987,6 +1015,8 @@ class GitRepo(IRepo):
         if await self._exists(type_name, name_new, details):
             raise RepoConflict("The file already exists")
 
+        base = await self._commit_normalized(user, file_old, path_old, content_old)
+
         await self._make_parents(file_new)
         await self._write_file(file_new, content_new)
 
@@ -1002,7 +1032,7 @@ class GitRepo(IRepo):
             f"Edited {path_new} (renamed from {name_old})",
             msg,
         )
-        patch = _patch(content_old, content_new, path_old, path_new)
+        patch = _patch(base, content_new, path_old, path_new)
 
         return Diff(name=name_new, hash=await self._get_hash(), patch=patch)
 

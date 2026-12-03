@@ -1,10 +1,10 @@
+from app.lib import yaml
 from app.model.err import RequestConflict
 from app.model.err import RequestError
 from app.model.err import RequestNotFound
 from app.model.inp import CopyEntity
 from app.model.inp import LinkEntity
 from app.model.inp import OperationRequest
-from app.model.inp import ReplaceEntity
 from app.model.int import Entity
 from app.model.spc import Specs
 from app.model.plg import IValidator
@@ -50,13 +50,13 @@ class ConflictTester(IValidator):
                     f"{old.name} cannot be renamed because it is linked"
                 )
 
-            if isinstance(op.entity, ReplaceEntity):
-                if old.yaml != op.entity.yaml_old:
-                    raise RequestConflict("The data has changed in the meantime")
-            else: # UpdateEntity
-                if op.entity.yaml_old is not None:
-                    if old.yaml != op.entity.yaml_old:
-                        raise RequestConflict("The data has changed in the meantime")
+            # Reads hand out the normalized YAML, so both forms are current.
+            yaml_old = op.entity.yaml_old
+            if yaml_old is not None and yaml_old not in (
+                old.yaml,
+                yaml.normalize(old.yaml or ""),
+            ):
+                raise RequestConflict("The data has changed in the meantime")
 
 
 

@@ -233,17 +233,17 @@ async def test_commit_messages_name_operation_and_file(repo):
     """
     async with repo.writer(USER) as untyped:
         s = untyped.session(DETAILS)
-        await s.write("host", "new", "", "cpu: 1\n", CommitMsg())
+        await s.write("host", "new", "", "---\ncpu: 1\n", CommitMsg())
         await s.write(
-            "host", "new", "cpu: 1\n", "cpu: 2\n",
+            "host", "new", "---\ncpu: 1\n", "---\ncpu: 2\n",
             CommitMsg(note="admin override", body="fix typo\r\nsee #42\n"),
         )
-        await s.copy("host", "clone", "new", "cpu: 2\n", CommitMsg())
+        await s.copy("host", "clone", "new", "---\ncpu: 2\n", CommitMsg())
         await s.link("host", "alias", "b", "cpu: 8\n", CommitMsg())
         await s.write_rename(
-            "host", "clone", "clone2", "cpu: 2\n", "cpu: 3\n", CommitMsg()
+            "host", "clone", "clone2", "---\ncpu: 2\n", "---\ncpu: 3\n", CommitMsg()
         )
-        await s.delete("host", "clone2", "cpu: 3\n", CommitMsg(body="cleanup"))
+        await s.delete("host", "clone2", "---\ncpu: 3\n", CommitMsg(body="cleanup"))
 
     log = subprocess.run(
         ["git", "log", "--format=%B%x00", "-6"],

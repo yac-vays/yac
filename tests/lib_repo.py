@@ -45,7 +45,7 @@ def test_to_detailed_entity_basic_fields():
         Type.model_construct(options=[]),
     )
     assert de.name == "e1" and de.perms == ["see", "edt"] and de.hash == "hash1"
-    assert de.data == {"a": 1} and de.yaml == "a: 1\n" and de.link is None
+    assert de.data == {"a": 1} and de.yaml == "---\na: 1\n" and de.link is None
 
 
 def test_to_detailed_entity_materialises_options_with_defaults():

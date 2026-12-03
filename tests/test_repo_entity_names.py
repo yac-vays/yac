@@ -51,10 +51,10 @@ async def test_commit_subjects_name_the_other_entity(repo, tmp_path):
     details = {"host": "hosts/{{ name }}/yac_data.yml"}
     async with repo.writer(USER) as untyped:
         s = untyped.session(details)
-        await s.write("host", "web01", "", "cpu: 1\n", CommitMsg())
-        await s.copy("host", "web02", "web01", "cpu: 1\n", CommitMsg())
-        await s.link("host", "alias", "web01", "cpu: 1\n", CommitMsg())
-        await s.write_rename("host", "web02", "web03", "cpu: 1\n", "cpu: 2\n", CommitMsg())
+        await s.write("host", "web01", "", "---\ncpu: 1\n", CommitMsg())
+        await s.copy("host", "web02", "web01", "---\ncpu: 1\n", CommitMsg())
+        await s.link("host", "alias", "web01", "---\ncpu: 1\n", CommitMsg())
+        await s.write_rename("host", "web02", "web03", "---\ncpu: 1\n", "---\ncpu: 2\n", CommitMsg())
     log = subprocess.run(
         ["git", "log", "--format=%s", "-3"],
         cwd=tmp_path / "remote.git", check=True, capture_output=True, text=True,

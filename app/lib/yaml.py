@@ -7,6 +7,7 @@ import io
 import logging
 import re
 from collections import Counter
+from functools import lru_cache
 from typing import Any
 
 import ruamel.yaml
@@ -538,6 +539,25 @@ def has_structural_changes(yaml_old: str, yaml_new: str) -> bool:
     if not comments_projected <= comments_new <= comments_old:
         return True
     return dump(_strip_comments(old)) != dump(_strip_comments(new))
+
+
+@lru_cache(maxsize=1024)
+def normalize(yaml: str) -> str:
+    """
+    `yaml` in the layout YAC writes (what `update` produces), or `yaml` itself
+    if that would change its data or comments, or it does not parse.
+    """
+    try:
+        old = load(yaml)
+        if old is None:
+            return yaml
+        new = dump(old)
+        again = load(new)
+        if not _data_equal(old, again) or _comments(old) != _comments(again):
+            return yaml
+    except YAMLError:
+        return yaml
+    return new
 
 
 def update(yaml: str, diff: dict) -> str:
