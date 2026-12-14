@@ -2,7 +2,7 @@
 # Base Image
 #
 
-FROM python:3.15.2-alpine3.24 AS build
+FROM python:3.15.3-alpine3.25 AS build
 
 WORKDIR /code
 
