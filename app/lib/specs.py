@@ -304,6 +304,10 @@ async def __parse(op: OperationRequest) -> Specs:
     except ValidationError as error:
         raise SpecsError(str(error)) from error
 
+    s.types = [t for t in s.types if t.enabled]
+    if s.type is not None and not s.type.enabled:
+        s.type = None
+
     if s.version is None or not re.match(rf"^{s.version}\.[0-9]+(rc[0-9]+)?$", VERSION):
         raise SpecsError(
             f"In version: {s.version} is not compatible with YAC {VERSION}"

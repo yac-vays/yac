@@ -15,6 +15,7 @@ from app.lib import validator
 from app.model import inp
 from app.model import out
 from app.model.err import RepoPushRejected
+from app.model.err import RequestNotFound
 from app.model.int import Entity
 from app.model.plg import IRepoSession
 from app.model.plg import IRepoUntyped
@@ -46,6 +47,15 @@ def operation_request(
         entity=entity,
         force=force,
     )
+
+
+async def typed_specs(op: inp.OperationRequest) -> Specs:
+    """The specs of a request on an entity type, 404 if the type is not defined."""
+    s = await specs.read(op)
+    # Before any repo access: the repo plugin has no path for such a type.
+    if s.type is None:
+        raise RequestNotFound(f"Type {op.type_name} is not defined")
+    return s
 
 
 def session(raw: IRepoUntyped, s: Specs) -> IRepoSession:
@@ -89,7 +99,7 @@ class Loaded:
 async def load(
     op: inp.OperationRequest, *, dirty: bool = False, with_limits: bool = False
 ) -> Loaded:
-    s = await specs.read(op)
+    s = await typed_specs(op)
     async with repo.handler.reader(op.user, dirty=dirty) as raw:
         rpo = session(raw, s)
         hash = await rpo.get_hash()

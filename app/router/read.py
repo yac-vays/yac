@@ -30,6 +30,7 @@ from app.router.common import NO_TYPE
 from app.router.common import load
 from app.router.common import operation_request
 from app.router.common import session
+from app.router.common import typed_specs
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -52,15 +53,14 @@ async def get_types(
     Lists all available entity types with their complete specifications.
 
     Type metadata is intentionally visible to every authenticated user,
-    regardless of roles; entity data itself remains role-protected.
+    regardless of roles; entity data itself remains role-protected. Types
+    disabled for the caller (`enabled`) are left out.
     """
     op = operation_request(request, user, "read", NO_TYPE)
 
     s = await specs.read(op)
 
-    # Intentional: no role filtering here. Any authenticated user may see
-    # the metadata of all types (the UI needs it to render the navigation);
-    # access to the entities of a type is still enforced per operation.
+    # No role filtering: the UI needs the types for its navigation.
     return [t.to_public() for t in s.types]
 
 
@@ -82,7 +82,7 @@ async def list_entities(
     """
     op = operation_request(request, user, "read", type_name)
 
-    s = await specs.read(op)
+    s = await typed_specs(op)
     async with repo.handler.reader(op.user) as raw:
         rpo = session(raw, s)
         hash = await rpo.get_hash()

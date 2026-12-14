@@ -159,6 +159,8 @@ class TypeLimit(BaseModel):
 
 
 class Type(out.Type):
+    # Rendered per caller; a disabled type does not exist for that caller.
+    enabled: bool = True
     name_generator: str = "uuid()"
     links: list[TypeLink] = []  # type: ignore[assignment]
     logs: list[TypeLog] = []  # type: ignore[assignment]
@@ -168,12 +170,13 @@ class Type(out.Type):
     def to_public(self) -> out.Type:
         """
         Strips spc-internal fields (`plugin`, `details` on logs/actions,
-        `url` on links, `name_generator` and `limits`) so the result is safe to return from
-        the API.
+        `url` on links, `enabled`, `name_generator` and `limits`) so the result is safe to
+        return from the API.
         """
         return out.Type.model_validate(
             self.model_dump(
                 exclude={
+                    "enabled": True,
                     "name_generator": True,
                     "limits": True,
                     "links": {"__all__": {"url"}},

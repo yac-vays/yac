@@ -3,7 +3,6 @@ from fastapi import Request
 
 from app.lib import limits
 from app.lib import repo
-from app.lib import specs
 from app.lib import validator
 from app.lib.auth import CurrentUser
 from app.model.err import RequestError
@@ -11,6 +10,7 @@ from app.model.inp import Operation
 from app.model.out import ValidationResult
 from app.router.common import operation_request
 from app.router.common import session
+from app.router.common import typed_specs
 
 router = APIRouter()
 
@@ -37,7 +37,7 @@ async def validate_operation(
         entity=op.entity,
     )
 
-    s = await specs.read(op)
+    s = await typed_specs(op)
     async with repo.handler.reader(op.user, dirty=True) as raw:
         rpo = session(raw, s)
         hash = await rpo.get_hash()
