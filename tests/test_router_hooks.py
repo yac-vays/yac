@@ -143,9 +143,9 @@ async def test_action_failure_names_type_and_entity(client, login, repo_session,
     seen = {}
     orig = action_lib.run
 
-    async def spy(hook, op, s):
+    async def spy(hook, op, s, **kwargs):
         try:
-            await orig(hook, op, s)
+            await orig(hook, op, s, **kwargs)
         except ActionError as error:
             seen["msg"] = str(error)
             raise
@@ -158,3 +158,56 @@ async def test_action_failure_names_type_and_entity(client, login, repo_session,
     )
     assert r.status_code == 500
     assert seen["msg"] == "Action deploy for host web02 failed with: boom"
+
+
+async def test_create_hooks_get_data_type_perms_and_context(client, login, hooks):  # noqa: F811
+    specs_lib._RAW_DATA["context"] = {"tier": "gold"}
+    login("alice")
+    r = await client.post("/entity/host", json={"name": "web10", "yaml": "owner: a\n"})
+    assert r.status_code == 201, r.text
+    for props in hooks.props:
+        assert props["old"]["data"] == {}
+        assert props["new"]["data"] == {"owner": "a"}
+        assert props["type"] == "host"
+        assert props["context"] == {"tier": "gold"}
+        assert "add" in props["user"]["perms"]
+
+
+async def test_edit_hook_gets_old_and_new_data(client, login, hooks):  # noqa: F811
+    login("alice")
+    r = await client.patch(
+        "/entity/host/web02", json={"name": "web02", "data": {"owner": "zoe"}}
+    )
+    assert r.status_code == 200, r.text
+    (after,) = hooks.props
+    assert after["old"]["data"] == {"owner": "bob"}
+    assert after["new"]["data"] == {"owner": "zoe"}
+
+
+async def test_delete_hook_gets_old_data_only(client, login, hooks):  # noqa: F811
+    login("alice")
+    r = await client.delete("/entity/host/web02")
+    assert r.status_code == 204, r.text
+    (after,) = hooks.props
+    assert after["old"]["data"] == {"owner": "bob"}
+    assert after["new"]["data"] == {}
+
+
+async def test_copy_hooks_get_source_data_as_old_and_new(client, login, hooks):  # noqa: F811
+    login("alice")
+    r = await client.post("/entity/host", json={"name": "web09", "copy": "web02"})
+    assert r.status_code == 201, r.text
+    for props in hooks.props:
+        assert props["old"]["data"] == {"owner": "bob"}
+        assert props["new"]["data"] == {"owner": "bob"}
+
+
+async def test_arbitrary_action_gets_old_data_and_perms(client, login, hooks):  # noqa: F811
+    specs_lib._RAW_DATA["types"][0]["actions"][0]["hooks"] = ["arbitrary"]
+    login("alice")
+    r = await client.post("/entity/host/web02/run/notify")
+    assert r.status_code == 204, r.text
+    (props,) = hooks.props
+    assert props["old"]["data"] == {"owner": "bob"}
+    assert props["new"]["data"] == {}
+    assert "act" in props["user"]["perms"]

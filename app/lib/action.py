@@ -26,9 +26,22 @@ WARNING_HEADER = "YAC-Warning"
 
 
 async def run(
-    hook: out.TypeActionHook, op: inp.OperationRequest, specs: spc.Specs
+    hook: out.TypeActionHook,
+    op: inp.OperationRequest,
+    specs: spc.Specs,
+    *,
+    perms: list[str] | None = None,
+    old_data: dict | None = None,
+    new_data: dict | None = None,
 ) -> None:
-    action_props = props.get_action(op, specs.request)
+    action_props = props.get_action(
+        op,
+        specs.request,
+        context=specs.context,
+        perms=perms,
+        old_data=old_data,
+        new_data=new_data,
+    )
     for action in specs.type.actions if specs.type else []:
         if not action.name in op.actions:
             if not action.force or hook == "arbitrary":
@@ -57,6 +70,10 @@ async def run_after(
     op: inp.OperationRequest,
     specs: spc.Specs,
     response: Response,
+    *,
+    perms: list[str] | None = None,
+    old_data: dict | None = None,
+    new_data: dict | None = None,
 ) -> None:
     """
     Run the `*:after` actions of a write that is already committed. A failure
@@ -64,7 +81,9 @@ async def run_after(
     that happened): it is logged and reported in the `YAC-Warning` header.
     """
     try:
-        await run(hook, op, specs)
+        await run(
+            hook, op, specs, perms=perms, old_data=old_data, new_data=new_data
+        )
     except YACError as error:
         log.error(f"{hook} failed after the write: {error}")
         name = getattr(error, "action_name", None)

@@ -46,7 +46,9 @@ async def delete_entity(
 
     await validator.test_all(op, s, old, ctx.new, ctx.perms)
 
-    await action.run(TypeActionHook.DELETE_BEFORE, op, s)
+    await action.run(
+        TypeActionHook.DELETE_BEFORE, op, s, perms=ctx.perms, old_data=old.data
+    )
 
     async def write(rpo: IRepoSession) -> None:
         # `old.yaml` is what the validator derived the delete permission from
@@ -58,4 +60,6 @@ async def delete_entity(
 
     await common.write(op, s, write)
 
-    await action.run_after(TypeActionHook.DELETE_AFTER, op, s, response)
+    await action.run_after(
+        TypeActionHook.DELETE_AFTER, op, s, response, perms=ctx.perms, old_data=old.data
+    )

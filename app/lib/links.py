@@ -22,12 +22,16 @@ _URL_PATTERN = re.compile(r"^https?://\S+$", re.IGNORECASE)
 
 
 async def render(
-    type_spec: spc.Type | None, entity: Entity, base_props: dict
+    type_spec: spc.Type | None,
+    entity: Entity,
+    base_props: dict,
+    perms: list[str] | None = None,
 ) -> dict[str, str]:
     if type_spec is None or not type_spec.links:
         return {}
 
     link_props = base_props | {
+        "user": {**base_props["user"], "perms": perms or []},
         "old": {"name": entity.name, "data": entity.data or {}},
         "name": entity.name,
     }

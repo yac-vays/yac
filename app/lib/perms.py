@@ -76,7 +76,7 @@ async def get_active_role_set(
     current user are filtered out once, not once per entity.
     """
     # User-only expressions, by definition, don't touch old.data — pass {}.
-    role_props = props.get_roles(op, specs.request, {})
+    role_props = props.get_roles(op, specs.request, {}, context=specs.context)
 
     active: list[ActiveRole] = []
     for role in specs.roles:
@@ -256,7 +256,11 @@ async def get_from_roles(
     return await _match(
         active_roles,
         lambda: props.get_roles(
-            op, specs.request, old_data, source_name=source_name
+            op,
+            specs.request,
+            old_data,
+            source_name=source_name,
+            context=specs.context,
         ),
     )
 

@@ -49,18 +49,34 @@ def _new_name(op: inp.OperationRequest) -> str | None:
     return None if op.entity is None else op.entity.name
 
 
-def get_types(op: inp.OperationRequest, request_spec: spc.Request) -> dict:
-    return _base(op, request_spec)
+def _with_perms(base: dict, perms: list[str]) -> dict:
+    return {**base, "user": {**base["user"], "perms": perms}}
 
 
-def get_action(op: inp.OperationRequest, request_spec: spc.Request) -> dict:
+def get_types(
+    op: inp.OperationRequest, request_spec: spc.Request, context: dict | None = None
+) -> dict:
+    return {"context": context or {}, **_base(op, request_spec)}
+
+
+def get_action(
+    op: inp.OperationRequest,
+    request_spec: spc.Request,
+    *,
+    context: dict | None = None,
+    perms: list[str] | None = None,
+    old_data: dict | None = None,
+    new_data: dict | None = None,
+) -> dict:
     return {
-        **_base(op, request_spec),
+        "context": context or {},
+        **_with_perms(_base(op, request_spec), perms or []),
         "operation": op.operation,
         "actions": op.actions,
+        "type": op.type_name,
         # For a copy/link this is the source entity.
-        "old": {"name": op.name or _source_name(op)},
-        "new": {"name": _new_name(op)},
+        "old": {"name": op.name or _source_name(op), "data": old_data or {}},
+        "new": {"name": _new_name(op), "data": new_data or {}},
         "name": effective_name(op),
     }
 
@@ -74,27 +90,34 @@ def _source_name(op: inp.OperationRequest) -> str | None:
 
 
 def get_log(
-    op: inp.OperationRequest, request_spec: spc.Request, data: dict | None = None
+    op: inp.OperationRequest,
+    request_spec: spc.Request,
+    data: dict | None = None,
+    *,
+    context: dict | None = None,
+    perms: list[str] | None = None,
 ) -> dict:
     return {
-        **_base(op, request_spec),
+        "context": context or {},
+        **_with_perms(_base(op, request_spec), perms or []),
+        "type": op.type_name,
         "old": {"name": op.name, "data": data or {}},
         "name": op.name,
     }
 
 
 def get_links_base(
-    op: inp.OperationRequest, request_spec: spc.Request
+    op: inp.OperationRequest, request_spec: spc.Request, context: dict | None = None
 ) -> dict:
     """
     The per-request portion of link props; `app.lib.links` shallow-extends it
-    per entity with `old`/`name`.
+    per entity with `old`/`name`/`user.perms`.
     """
-    return {**_base(op, request_spec), "type": op.type_name}
+    return {"context": context or {}, **_base(op, request_spec), "type": op.type_name}
 
 
 def get_roles_base(
-    op: inp.OperationRequest, request_spec: spc.Request
+    op: inp.OperationRequest, request_spec: spc.Request, context: dict | None = None
 ) -> dict:
     """
     The per-request portion of role props — everything that does not depend
@@ -103,6 +126,7 @@ def get_roles_base(
     headers regex sweep and user/env dict construction.
     """
     return {
+        "context": context or {},
         **_base(op, request_spec),
         "operation": op.operation,
         "actions": op.actions,
@@ -116,6 +140,7 @@ def get_roles(
     old_data: None | dict,
     *,
     source_name: str | None = None,
+    context: dict | None = None,
 ) -> dict:
     """
     With `source_name`, the props describe the stored entity of that name on
@@ -126,7 +151,7 @@ def get_roles(
     """
     alone = source_name is not None
     return {
-        **get_roles_base(op, request_spec),
+        **get_roles_base(op, request_spec, context),
         "old": {
             "name": source_name if alone else op.name,
             "data": old_data or {},
@@ -160,12 +185,16 @@ def get_namegen(
     request_spec: spc.Request,
     old_list: list[str],
     new_data: None | dict,
+    context: dict | None = None,
 ) -> dict:
     return {
+        "context": context or {},
         **_base(op, request_spec),
         "operation": op.operation,
         "actions": op.actions,
-        "old": {"list": old_list},
+        "type": op.type_name,
+        # `name` is the source of a copy/link, None for a new entity.
+        "old": {"list": old_list, "name": op.name or _source_name(op)},
         "new": {"data": new_data or {}},
     }
 
@@ -178,11 +207,9 @@ def get_schema(
     new_data: None | dict,
     context: dict,
 ) -> dict:
-    base = _base(op, request_spec)
     return {
         "context": context,
-        **base,
-        "user": {**base["user"], "perms": perms},
+        **_with_perms(_base(op, request_spec), perms),
         "operation": op.operation,
         "actions": op.actions,
         "type": op.type_name,

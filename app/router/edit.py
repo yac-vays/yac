@@ -50,7 +50,14 @@ async def _edit(
         # past a failing schema validation.
         commit.note = "admin override: schema validation bypassed"
 
-    await action.run(TypeActionHook.EDIT_BEFORE, op, s)
+    await action.run(
+        TypeActionHook.EDIT_BEFORE,
+        op,
+        s,
+        perms=ctx.perms,
+        old_data=old.data,
+        new_data=ctx.new_data,
+    )
 
     yaml_old, yaml_new = yamls(old)
     name_old = op.name or ""
@@ -71,7 +78,15 @@ async def _edit(
 
     diff = await common.write(op, s, write)
 
-    await action.run_after(TypeActionHook.EDIT_AFTER, op, s, response)
+    await action.run_after(
+        TypeActionHook.EDIT_AFTER,
+        op,
+        s,
+        response,
+        perms=ctx.perms,
+        old_data=old.data,
+        new_data=ctx.new_data,
+    )
 
     return diff
 

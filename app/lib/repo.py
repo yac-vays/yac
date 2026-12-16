@@ -304,7 +304,7 @@ def to_detailed_entity(
 async def gen_name(
     op: OperationRequest, s: Specs, old_list: list[str], new_data: dict
 ) -> str:
-    namegen_props = props.get_namegen(op, s.request, old_list, new_data)
+    namegen_props = props.get_namegen(op, s.request, old_list, new_data, s.context)
     if s.type is None:
         raise RepoClientError("Type is not defined")
     try:

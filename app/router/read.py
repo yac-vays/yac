@@ -93,10 +93,10 @@ async def list_entities(
         active_roles = await perms.get_active_role_set(op, s)
         # Build the per-request shared portion of role props once; each
         # gathered task shallow-extends it with its own old/new/name keys.
-        base_props = props.get_roles_base(op, s.request)
+        base_props = props.get_roles_base(op, s.request, s.context)
         # Perms are reused between the list requests of a user (for a while).
         signature = perms.list_signature(op, active_roles)
-        links_props = props.get_links_base(op, s.request)
+        links_props = props.get_links_base(op, s.request, s.context)
 
         # Everything of the type in one bulk read (once per repo state).
         stored = await repo.read_type(hash, type_name, rpo)
@@ -119,7 +119,9 @@ async def list_entities(
             if "see" not in entity_perms:
                 return None
             entity = repo.to_listed_entity(old, entity_perms, s.type)
-            entity.links = await links.render(s.type, old, links_props)
+            entity.links = await links.render(
+                s.type, old, links_props, entity_perms
+            )
             return entity
 
         # Process in waves wide enough to saturate the semaphore so we can
@@ -163,7 +165,7 @@ async def get_entity(
 
     entity = repo.to_detailed_entity(old, ctx.perms, ctx.hash, s.type)
     entity.links = await links.render(
-        s.type, old, props.get_links_base(op, s.request)
+        s.type, old, props.get_links_base(op, s.request, s.context), ctx.perms
     )
     return entity
 
@@ -209,7 +211,7 @@ async def get_entity_logs(
     # logs — log plugins may reach external systems and must not run (or be
     # orphaned) for requests that are not allowed to see the entity.
     await validator.test_all(op, s, old, ctx.new, ctx.perms)
-    return await log.get(op, s, old.data)
+    return await log.get(op, s, old.data, ctx.perms)
 
 
 @router.get(
@@ -236,4 +238,4 @@ async def get_entity_log_content(
 
     # Same as for the entries: `see` and existence first, then the plugin.
     await validator.test_all(op, s, old, ctx.new, ctx.perms)
-    return await log.content(op, s, log_name, old.data)
+    return await log.content(op, s, log_name, old.data, ctx.perms)

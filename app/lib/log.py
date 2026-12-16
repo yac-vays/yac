@@ -88,7 +88,10 @@ async def build_entry(
 
 
 async def get(
-    op: inp.OperationRequest, specs: spc.Specs, data: dict | None = None
+    op: inp.OperationRequest,
+    specs: spc.Specs,
+    data: dict | None = None,
+    perms: list[str] | None = None,
 ) -> List[out.Log]:
     """
     The entries of all logs of the entity (`data` is its data, available to the
@@ -96,7 +99,9 @@ async def get(
     whether a template renders can depend on the record the log source sent,
     which must not take the other logs down with it.
     """
-    log_props = props.get_log(op, specs.request, data)
+    log_props = props.get_log(
+        op, specs.request, data, context=specs.context, perms=perms
+    )
 
     log_specs = specs.type.logs if specs.type else []
 
@@ -121,7 +126,11 @@ async def get(
 
 
 async def content(
-    op: inp.OperationRequest, specs: spc.Specs, name: str, data: dict | None = None
+    op: inp.OperationRequest,
+    specs: spc.Specs,
+    name: str,
+    data: dict | None = None,
+    perms: list[str] | None = None,
 ) -> out.LogContent:
     """
     The content document of the log `name` of the entity. Unlike `get`, errors
@@ -138,5 +147,7 @@ async def content(
     return await log_plugin.log.content(
         log_spec.name,
         details=log_spec.details,
-        props=props.get_log(op, specs.request, data),
+        props=props.get_log(
+            op, specs.request, data, context=specs.context, perms=perms
+        ),
     )

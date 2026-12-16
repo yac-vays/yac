@@ -38,4 +38,6 @@ async def run_action_on_entity(
 
     await validator.test_all(op, ctx.specs, ctx.old, ctx.new, ctx.perms)
 
-    return await action.run(TypeActionHook.ARBITRARY, op, ctx.specs)
+    return await action.run(
+        TypeActionHook.ARBITRARY, op, ctx.specs, perms=ctx.perms, old_data=ctx.old.data
+    )

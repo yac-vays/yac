@@ -258,6 +258,12 @@ async def __parse_cached(op: OperationRequest, op_sig: tuple) -> Specs:
     return await __parse(op)
 
 
+def _raw_context(data: dict) -> dict:
+    # Validated as a dict only after the types are rendered.
+    context = data.get("context")
+    return context if isinstance(context, dict) else {}
+
+
 async def __parse(op: OperationRequest) -> Specs:
     # Deep-copy so subsequent rendering/validation cannot mutate the shared
     # `_RAW_DATA` (which is reused across all requests).
@@ -276,7 +282,7 @@ async def __parse(op: OperationRequest) -> Specs:
     try:
         data["types"] = await j2.render(
             data.get("types") or [],
-            props.get_types(op, request),
+            props.get_types(op, request, _raw_context(data)),
             skip=r"^#/\d+/(name_generator|links/\d+/url|(logs|actions)/\d+/details/.*)$",
         )
         data["type"] = next(

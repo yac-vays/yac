@@ -62,7 +62,14 @@ async def create_entity(
         # past a failing schema validation.
         commit.note = "admin override: schema validation bypassed"
 
-    await action.run(TypeActionHook.CREATE_BEFORE, op, s)
+    await action.run(
+        TypeActionHook.CREATE_BEFORE,
+        op,
+        s,
+        perms=ctx.perms,
+        old_data=old.data,
+        new_data=ctx.new_data,
+    )
 
     async def write(rpo: IRepoSession) -> tuple[str, Diff]:
         # The usages the validator checked were measured in the reader scope;
@@ -100,6 +107,14 @@ async def create_entity(
 
     # A generated name is only known now (`create:before` cannot have it).
     op = op.model_copy(update={"entity": entity.model_copy(update={"name": name})})
-    await action.run_after(TypeActionHook.CREATE_AFTER, op, s, response)
+    await action.run_after(
+        TypeActionHook.CREATE_AFTER,
+        op,
+        s,
+        response,
+        perms=ctx.perms,
+        old_data=old.data,
+        new_data=ctx.new_data,
+    )
 
     return diff
